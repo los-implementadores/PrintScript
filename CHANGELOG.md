@@ -41,12 +41,32 @@ sección no se publica (ver "Versiones y releases" en el README).
   `newlineBeforePrintln` (líneas antes del `println`) y `line-breaks-after-println` (después) pasan
   a ser reglas distintas, y `mandatory-line-break-after-statement` también corta después de un
   `if`.
-- **Incompatible:** el linter recorre el árbol con `Node.children()` en vez de un visitor (ADR-027).
-  `LintRule` tiene `onEnter`, `onExit` y `onFinish`; un tipo de nodo nuevo ya no obliga a tocarlo.
+- **Incompatible:** el linter recorre el árbol con `Node.children()` en vez de un visitor (ADR-027)
+  y no tiene estado. `LintRule` se reemplaza por dos tipos de regla: `NodeRule<N>` revisa los nodos
+  de un tipo de a uno (`nodeType()` y `onEnter`), y `ProgramRule` necesita el programa entero
+  (`onExit` devuelve otra regla, inmutable, que sabe una sentencia más, y `onFinish` da las
+  violaciones). Ninguna regla pregunta con `instanceof` qué nodo le llegó.
+- **Incompatible:** `StaticAnalyzer.analyze(Iterator<Statement>)` devuelve las violaciones de una
+  vez, ordenadas por posición. Se van `getViolations()` y el constructor de `StaticAnalyzerImpl`
+  que recibía un `Supplier` de reglas: el mismo analyzer sirve para cualquier cantidad de
+  programas.
+- **Incompatible:** `Violation` es un record con la regla que la encontró, el mensaje y la
+  posición. `rule` es la clave con la que se activa la regla en la configuración
+  (`activeNamingConvention`, `activeComplexPrintln`, `activeComplexReadInput`,
+  `activeUnusedVariables`). `Severity` se va: todo lo que encuentra el linter es una advertencia,
+  porque solo lee código que el semántico ya aceptó.
+- **Incompatible:** `RuleRegistry.with(...)` pide el tipo de valor de la regla (`RuleValue`).
+- **Incompatible:** los paquetes se compilan con Java 21, así que hace falta Java 21 o más nueva
+  para usarlos.
+- Los avisos de nombres y de variables sin usar marcan el nombre, no la declaración entera.
+- La regla de argumentos de `println` y `readInput` revisa todos los argumentos y marca el que es
+  una expresión.
+- `AnalysisService` le pasa al linter cada sentencia apenas la chequea el semántico, sin cargar el
+  programa entero.
 - El AST tiene un nodo `Block` para los bloques `{ }` y un nodo `GroupExpression` para los
   paréntesis, y `Program` deja de ser un nodo. `ASTVisitor` suma `visitBlock` y `visitGroup`.
   `NumberLiteral` y `StringLiteral` guardan el literal tal como se escribió (`getLexeme()`).
-- **Incompatible:** `Violation` y `Severity` pasan de `org.printscript.common.linterViolations` a
+- **Incompatible:** `Violation` pasa de `org.printscript.common.linterViolations` a
   `org.printscript.analyzer.violation`, `NamingConvention` pasa a `org.printscript.analyzer.rule` y
   `AnalyzerConfig` (antes en `org.printscript.common.configs`) se reemplaza por `RuleConfig`. Por eso
   la próxima versión es la 2.0.0 (ADR-014, ADR-026).
@@ -76,8 +96,14 @@ sección no se publica (ver "Versiones y releases" en el README).
   solo cambian los espacios.
 - `LexerFactory` en el módulo `lexer`, con el vocabulario de PrintScript en un solo lugar.
 - Lockfiles de dependencias (`gradle.lockfile`), checksum del Gradle wrapper y descarga automática
-  de la JDK 17 si no está instalada.
+  de la JDK 21 si no está instalada.
 - Este CHANGELOG.
+- Las herramientas describen sus reglas: `RuleRegistry.definitions()` devuelve una
+  `RuleDefinition` por regla (clave propia, alias del TCK, `RuleValue` y las claves que lee como
+  parámetro). `AnalysisService.rules()` y `FormattingService.rules()` las exponen, y
+  `AnalysisService.defaultRules()` da las reglas del linter que se usan por defecto. Sirve para
+  que quien guarda la configuración de cada usuario sepa qué reglas existen sin copiarlas.
+- Los casos de linter del TCK corren en el build (`LinterTckTest`).
 
 ### Arreglado
 
@@ -91,6 +117,8 @@ sección no se publica (ver "Versiones y releases" en el README).
 - La regla de nombres rechazaba nombres válidos con dígitos o siglas (`value1`, `var1`, `myURL`).
 - `"namingConventionFormat": null` en la configuración del linter terminaba en un
   `NullPointerException`.
+- El valor de una declaración se lee antes de declararla, como en el semántico:
+  `let x: number = x + 1;` adentro de un bloque ya no deja como sin usar a la `x` de afuera.
 - `./gradlew :cli:run` sin argumentos no podía leer el menú interactivo: Gradle no le pasaba stdin.
 - Documentación desactualizada: README, `docs/analyzer.md`, `docs/ast.md`, `docs/tck.md` y ADR-005.
 
