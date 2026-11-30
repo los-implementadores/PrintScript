@@ -14,7 +14,7 @@ sección no se publica (ver "Versiones y releases" en el README).
 > en `main` (`6916f79`). La 1.1.0 se completó el 27/09 (`50d833c`) y se publicó el 19/10 con el tag
 > `v1.1.0`, el primero del proyecto.
 
-## [Unreleased]
+## [2.0.0] - 2026-11-29
 
 ### Cambiado
 
